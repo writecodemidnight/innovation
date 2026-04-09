@@ -359,3 +359,6 @@ coverage.xml
 # 忽略特定临时构建文件
 *.class
 *.dex
+
+# 忽略git worktrees目录
+.worktrees/
