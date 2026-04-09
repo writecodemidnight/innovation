@@ -42,12 +42,13 @@ wheels/
 Thumbs.db
 
 # 日志
-logs/
-*.log
+logs/*.log
+!logs/.gitkeep
 
 # 环境变量
 .env
 !/.env.example
+!/.dockerignore
 
 # 模型缓存（不跟踪具体模型文件）
 models_cache/*.pkl
