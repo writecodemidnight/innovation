@@ -7,9 +7,13 @@ from .core.lifespan import lifespan
 from .core.monitoring import setup_monitoring
 from .api.health import router as health_router
 from .api.v1 import api_v1_router
+from .utils.logging_config import setup_logging
 
 # 获取配置
 settings = get_settings()
+
+# 初始化日志配置
+setup_logging()
 
 # 创建FastAPI应用
 app = FastAPI(
@@ -44,6 +48,7 @@ async def startup_event():
     logger.info(f"🚀 {settings.app_name} v{settings.app_version} 启动成功")
     logger.info(f"📊 API文档地址: http://localhost:8000/docs")
     logger.info(f"📈 监控指标地址: http://localhost:8000/metrics")
+    logger.info(f"📝 日志级别: {settings.log_level}")
 
 @app.on_event("shutdown")
 async def shutdown_event():

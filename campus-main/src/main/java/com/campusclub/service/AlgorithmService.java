@@ -13,6 +13,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 @Service
@@ -31,6 +32,15 @@ public class AlgorithmService {
 
     @Value("${algorithm.retry.count:3}")
     private int maxRetries;
+
+    @Value("${algorithm.cache.ttl.standard:600}")
+    private long standardCacheTtl;
+
+    @Value("${algorithm.cache.ttl.extended:3600}")
+    private long extendedCacheTtl;
+
+    @Value("${algorithm.cache.ttl.medium:1800}")
+    private long mediumCacheTtl;
 
     public AlgorithmResponse executeWithRetry(AlgorithmRequest request) {
         int retryCount = 0;
@@ -88,9 +98,16 @@ public class AlgorithmService {
     }
 
     private String generateCacheKey(AlgorithmRequest request) {
-        return String.format("algorithm:%s:%s",
-            request.getAlgorithmType(),
-            request.getParameters() != null ? request.getParameters().hashCode() : 0);
+        String paramsKey = "empty";
+        if (request.getParameters() != null && !request.getParameters().isEmpty()) {
+            // 使用参数键值对的排序后字符串表示，避免hashCode冲突
+            paramsKey = request.getParameters().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .map(e -> e.getKey() + "=" + e.getValue())
+                    .reduce((a, b) -> a + "&" + b)
+                    .orElse("empty");
+        }
+        return String.format("algorithm:%s:%s", request.getAlgorithmType(), paramsKey);
     }
 
     private AlgorithmResponse getFromCache(String cacheKey) {
@@ -112,9 +129,9 @@ public class AlgorithmService {
 
     private long getCacheTTL(String algorithmType) {
         return switch (algorithmType.toUpperCase()) {
-            case "KMEANS", "AHP" -> 3600; // 1小时
-            case "LSTM", "GA" -> 1800;    // 30分钟
-            default -> 600;               // 10分钟
+            case "KMEANS", "AHP" -> extendedCacheTtl;
+            case "LSTM", "GA" -> mediumCacheTtl;
+            default -> standardCacheTtl;
         };
     }
 }
