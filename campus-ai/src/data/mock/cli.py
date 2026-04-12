@@ -21,9 +21,15 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from data.mock.smart_data_generator import SmartDataGenerator
 from data.mock.personas import PersonaGenerator
 from data.mock.campus_rhythm import CampusRhythmGenerator
-from data.quality import DataQualityChecker
-from data.transformers.cleaner import DataCleaner
 import pandas as pd
+
+# 尝试导入数据管道模块（如果不可用则跳过）
+try:
+    from data.quality import DataQualityChecker
+    from data.transformers.cleaner import DataCleaner
+    HAS_DATA_PIPELINE = True
+except ImportError:
+    HAS_DATA_PIPELINE = False
 
 
 def print_header(text: str):
@@ -55,7 +61,7 @@ def cmd_generate(args):
         club_count = args.clubs
         activity_count = args.activities
 
-    print(f"\n📊 生成规模:")
+    print(f"\n[数据] 生成规模:")
     print_stat("学生数量", f"{student_count} 人")
     print_stat("社团数量", f"{club_count} 个")
     print_stat("活动数量", f"{activity_count} 场")
@@ -94,13 +100,13 @@ def cmd_report(args):
         activities = pd.read_csv(input_dir / "activities.csv")
         participation = pd.read_csv(input_dir / "participation.csv")
     except FileNotFoundError as e:
-        print(f"❌ 文件未找到: {e}")
+        print(f"[错误] 文件未找到: {e}")
         return 1
 
-    print(f"\n📁 数据目录: {input_dir}")
+    print(f"\n[文件] 数据目录: {input_dir}")
 
     # 基础统计
-    print("\n📊 基础统计:")
+    print("\n[数据] 基础统计:")
     print_stat("学生总数", f"{len(students)} 人")
     print_stat("社团总数", f"{len(clubs)} 个")
     print_stat("活动总数", f"{len(activities)} 场")
@@ -108,14 +114,14 @@ def cmd_report(args):
 
     # 角色分布
     if 'persona' in students.columns:
-        print("\n👤 学生角色分布:")
+        print("\n[用户] 学生角色分布:")
         for persona, count in students['persona'].value_counts().items():
             pct = count / len(students) * 100
             print_stat(f"  {persona}", f"{count} ({pct:.1f}%)", indent=1)
 
     # 活动时间分布
     if 'is_weekend' in activities.columns:
-        print("\n📅 活动时间分布:")
+        print("\n[日期] 活动时间分布:")
         weekend_count = activities['is_weekend'].sum()
         weekday_count = len(activities) - weekend_count
         print_stat("  周末活动", f"{weekend_count} ({weekend_count/len(activities)*100:.1f}%)", indent=1)
@@ -124,17 +130,20 @@ def cmd_report(args):
     # 冲突统计
     if 'resource_conflict' in activities.columns:
         conflict_count = activities['resource_conflict'].sum()
-        print("\n⚡ 资源冲突:")
+        print("\n[冲突] 资源冲突:")
         print_stat("  冲突活动数", f"{conflict_count}", indent=1)
         print_stat("  冲突率", f"{conflict_count/len(activities)*100:.1f}%", indent=1)
 
     # 质量检查
-    print("\n🔍 数据质量:")
-    checker = DataQualityChecker()
-    report = checker.check(activities, "activities")
-    print_stat("  总体评分", f"{report.overall_score:.1f}/100", indent=1)
-    print_stat("  完整性", f"{report.completeness:.1f}%", indent=1)
-    print_stat("  一致性", f"{report.consistency:.1f}%", indent=1)
+    if HAS_DATA_PIPELINE:
+        print("\n[检查] 数据质量:")
+        checker = DataQualityChecker()
+        report = checker.check(activities, "activities")
+        print_stat("  总体评分", f"{report.overall_score:.1f}/100", indent=1)
+        print_stat("  完整性", f"{report.completeness:.1f}%", indent=1)
+        print_stat("  一致性", f"{report.consistency:.1f}%", indent=1)
+    else:
+        print("\n[检查] 数据质量检查需要安装数据管道模块")
 
     return 0
 
@@ -143,21 +152,25 @@ def cmd_validate(args):
     """验证数据质量命令"""
     print_header("数据质量验证")
 
+    if not HAS_DATA_PIPELINE:
+        print("\n[警告]  数据质量检查需要安装数据管道模块")
+        return 1
+
     # 加载数据
     try:
         df = pd.read_csv(args.file)
     except FileNotFoundError:
-        print(f"❌ 文件未找到: {args.file}")
+        print(f"[错误] 文件未找到: {args.file}")
         return 1
 
-    print(f"\n📁 验证文件: {args.file}")
-    print(f"📊 记录数: {len(df)}")
+    print(f"\n[文件] 验证文件: {args.file}")
+    print(f"[数据] 记录数: {len(df)}")
 
     # 质量检查
     checker = DataQualityChecker()
     report = checker.check(df, Path(args.file).stem)
 
-    print("\n📋 质量报告:")
+    print("\n[报告] 质量报告:")
     print_stat("总体评分", f"{report.overall_score:.1f}/100")
     print_stat("质量等级", checker.get_quality_level(report.overall_score))
     print_stat("完整性", f"{report.completeness:.1f}%")
@@ -166,7 +179,7 @@ def cmd_validate(args):
     print_stat("有效性", f"{report.validity:.1f}%")
 
     # 详细建议
-    print("\n💡 建议:")
+    print("\n[建议] 建议:")
     recommendations = checker._get_recommendations(report)
     for line in recommendations.split('\n'):
         if line.strip():
@@ -174,10 +187,10 @@ def cmd_validate(args):
 
     # 如果质量低于阈值，返回错误码
     if report.overall_score < args.threshold:
-        print(f"\n⚠️  质量评分低于阈值 {args.threshold}")
+        print(f"\n[警告]  质量评分低于阈值 {args.threshold}")
         return 1
 
-    print("\n✅ 数据质量验证通过")
+    print("\n[完成] 数据质量验证通过")
     return 0
 
 
@@ -194,13 +207,13 @@ def cmd_insights(args):
         activities = pd.read_csv(input_dir / "activities.csv")
         participation = pd.read_csv(input_dir / "participation.csv")
     except FileNotFoundError as e:
-        print(f"❌ 文件未找到: {e}")
+        print(f"[错误] 文件未找到: {e}")
         return 1
 
-    print("\n🔍 深度洞察:")
+    print("\n[检查] 深度洞察:")
 
     # 1. 最活跃社团
-    print("\n🏆 最活跃社团 TOP 5:")
+    print("\n[TOP] 最活跃社团 TOP 5:")
     activity_counts = activities.groupby('club_id').size().sort_values(ascending=False).head(5)
     for club_id, count in activity_counts.items():
         club_name = clubs[clubs['club_id'] == club_id]['club_name'].values[0]
@@ -208,14 +221,14 @@ def cmd_insights(args):
 
     # 2. 最受欢迎活动类型
     if 'activity_type' in activities.columns:
-        print("\n📌 活动类型分布:")
+        print("\n[类型] 活动类型分布:")
         type_dist = activities['activity_type'].value_counts().head(5)
         for act_type, count in type_dist.items():
             print(f"  {act_type}: {count} 场")
 
     # 3. 学生参与度
     if 'student_id' in participation.columns:
-        print("\n👥 学生参与度:")
+        print("\n[人数] 学生参与度:")
         participation_count = participation.groupby('student_id').size()
         print_stat("平均每人参与", f"{participation_count.mean():.1f} 场")
         print_stat("最多参与", f"{participation_count.max()} 场")
@@ -223,7 +236,7 @@ def cmd_insights(args):
 
     # 4. 活动满意度
     if 'rating' in participation.columns:
-        print("\n⭐ 活动满意度:")
+        print("\n[评分] 活动满意度:")
         avg_rating = participation['rating'].mean()
         print_stat("平均评分", f"{avg_rating:.2f}/5")
         rating_dist = participation['rating'].value_counts().sort_index()
@@ -234,7 +247,7 @@ def cmd_insights(args):
 
     # 5. 时间模式
     if 'time_slot' in activities.columns:
-        print("\n⏰ 时段偏好:")
+        print("\n[时段] 时段偏好:")
         slot_dist = activities['time_slot'].value_counts()
         for slot, count in slot_dist.items():
             print(f"  {slot}: {count} 场")

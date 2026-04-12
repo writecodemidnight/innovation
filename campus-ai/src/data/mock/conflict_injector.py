@@ -332,7 +332,7 @@ def inject_resource_conflicts(
         >>> print(df_with_conflicts['conflict_severity'].value_counts())
     """
     injector = ConflictInjector(seed=seed)
-    return injector.inject_conflicts(activities_df, intensity=intensity)
+    return injector.inject_conflicts(activities_df, conflict_intensity=intensity)
 
 
 if __name__ == '__main__':

@@ -311,7 +311,7 @@ def generate_campus_activity_times(
         >>> print(f"周五活动数: {sum(1 for t in times if t[0].weekday() == 4)}")
     """
     generator = CampusRhythmGenerator(seed=seed)
-    return generator.generate_activity_times(count, preferred_hours)
+    return generator.generate_activity_datetime(count, preferred_hours)
 
 
 if __name__ == '__main__':
