@@ -7,6 +7,13 @@ from .core.lifespan import lifespan
 from .core.monitoring import setup_monitoring
 from .api.health import router as health_router
 from .api.v1 import api_v1_router
+
+try:
+    from .api.v3 import v3_router
+    V3_AVAILABLE = True
+except ImportError:
+    V3_AVAILABLE = False
+
 from .utils.logging_config import setup_logging
 
 # 获取配置
@@ -41,6 +48,11 @@ metrics = setup_monitoring(app)
 # 注册路由
 app.include_router(health_router, tags=["健康检查"])
 app.include_router(api_v1_router, prefix=settings.api_prefix, tags=["算法接口"])
+
+# 注册V3路由（如果可用）
+if V3_AVAILABLE:
+    app.include_router(v3_router)
+    logger.info("✅ V3 API路由已注册")
 
 @app.on_event("startup")
 async def startup_event():
